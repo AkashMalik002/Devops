@@ -21,7 +21,7 @@ Inside Ubuntu
 -> git clone https://github.com/AkashMalik002/Docker_python.git		// download project code
 -> cd Docker_python
 -> ls									// check files (app code + dockerfile)
--> docker rm -f $(docker -ps -aq)					// delete all old containers
+-> docker rm -f $(docker ps -aq)					// delete all old containers
 -> docker system prune --all						// remove unused images, networks, cache (asks y/N)
 -> cat dockerfile							// read the dockerfile before building
 	| FROM ubuntu:20.04
@@ -171,7 +171,7 @@ Inside Ubuntu
 	| # Set the entrypoint for the container to run the binary
 	| ENTRYPOINT ["/app"]
 
--> docker builf -t myimage02 .
+-> docker build -t myimage02 .
 -> docker images
 -> -> docker run -d -P myimage02
 -> docker ps -a
