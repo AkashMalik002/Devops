@@ -1,0 +1,250 @@
+--========================================================================================--
+--****************************************************************************************-
+
+Class 6 ->
+
+Docker Networking =>
+=========== PART A : DEFAULT BRIDGE NETWORK (docker0) ===========
+
+-> sudo su -
+-> apt update && apt install docker.io -y
+-> docker info
+-> docker run -d nginx                              // nginx container, ContID1
+-> ip a                                             // new interface docker0 (bridge) is visible
+-> docker network ls
+        | NETWORK ID    NAME      DRIVER    SCOPE
+        |               bridge    bridge    local   // default network
+        |               host      host      local
+        |               none      null      local
+
+-> docker ps -a
+	| Container_ID.............
+
+--> docker inspect ContID1                           // check IPAddress, e.g. 172.17.0.2
+-> docker run -it ubuntu                            // second container, ContID2
+-> docker ps -a
+-> docker inspect ContID2                           // ubuntu container IP
+-> docker attach ContID2
+        | -> apt update && apt install curl -y      // ubuntu image has no curl by default
+        | -> curl <nginx IP>                        // we hit the nginx IP and get its response
+        | -> clear
+        | -> Ctrl+P, Ctrl+Q                        // detach without stopping container
+**********************************************************
+============ THEORY : 3 TYPES OF DOCKER NETWORKS ===========
+
+1) Bridge  2) Host  3) None/Null
+
+(Diagram and explanation pending)
+
+-> containers talk to each other by IP only (no DNS name in default bridge)
+-> each container gets a private IP from the bridge network
+
+HOST
+  [container] shares the host network directly: no own IP, no port mapping needed
+
+NONE / NULL
+  [container] has only loopback: no network at all, fully isolated
+
+
+=========== USECASE : 2 CONTAINERS IN SAME NETWORK ===========
+Note => In real time containers should talk by NAME, not IP.
+        A custom bridge network gives both IP and name (DNS), and also isolates applications.
+-------------
+
+-> docker rm -f ContID1
+-> docker run -d -P nginx                           // -P maps random host port
+-> docker inspect contID3			    //nginx ContID of above line
+-> docker stop contID3
+-> docker start contID3
+-> docker inspect contID3                           // IP can change after restart, so use names, not IPs
+
+-> docker rm -f $(docker ps -aq)                    // remove all containers
+-> docker ps -a
+-> docker network ls
+####################################
+SCENARIO => 
+####################################
+
+=========== PART B : CUSTOM BRIDGE NETWORKS ===========
+
+-> docker network create --drive bridge skillnet -1
+-> docker network ls					// skillnet-1 now listed
+	------------------------------------------
+	| NEWTWORK ID	NAME		DRIVER	SCOPE
+	| 		bridge		bridge	local
+	| 		host		host	local
+	| 		none		null	local
+	| 		skillnet-1	bridge	local
+	-------------------------------------------
+-> docker network inspect networkID1	// ID of custom network => subnet, e.g. 172.18.0.0/16, and attached containers
+	|
+-> docker network create --drive bridge skillnet-2
+-> docker network ls
+	---------------------------------------------
+	| NEWTWORK ID	NAME		DRIVER	SCOPE
+	| 		bridge		bridge	local
+	| 		host		host	local
+	| 		none		null	local
+	| 		skillnet-1	bridge	local
+	|		skillnet-2	bridge	local
+	---------------------------------------------
+
+-> docker run -itd --name=b1 --network skillnet-1 busybox	//busybox = tiny image
+-> docker ps -a
+-> docker inspect b1		// b1 is container of busybox image
+-> docker run -itd --name=b2 --network skillnet-1 busybox	//busybox = tiny image
+-> docker ps -a
+	|
+	|
+
+-> docker inspect b2
+==============
+-> docker attach b1
+	| -> ping IP	// works
+	| -> ping b2	/ works by NAME (custom bridge has DNS)
+	| -> clear
+	| -> Ctrl+P, Ctrl+Q
+==============
+-> docker run -itd --name=b3 --network skillnet-2 busybox	//busybox -> image
+-> docker ps -a
+================
+-> docker attach b1
+	| -> ping b3	// bad address: different network = isolated
+	| -> clear
+	| -> Ctrl+P, Ctrl+Q
+================
+-> docker run -itd --name=b4 --network skillnet-1 --network skillnet-2 busybox	//
+================
+-> docker attach b4
+	| -> ping b1	// works (skillnet-1)
+	| -> ping b2	// works (skillnet-1)
+	| -> ping b3	// works (skillnet-2)
+	| -> clear
+	| -> Ctrl+P, Ctrl+Q
+================
+// Doubt solved: docker run with two --network flags works only on newer Docker versions.
+// docker network connect works on all versions.
+
+  skillnet-1               skillnet-2
+  [b1] [b2] [b4] ---------- [b4] [b3]
+              (b4 is in both networks)
+
+******************************
+Problem
+******************************
+
+-> docker ps -a
+-> docker network ls
+-> docker network connect skillnet-2 b2		// Connect b2 container to the skillnet-2 network as well
+-> docker inspect b2				// We can see it connect to both the network skillnet-1 and skillnet-2
+
+-> docker network help
+-> docker network ls
+-> docker network disconnect skillnet-2 b2	// Disconnect b2 container from the skillnet-2 network
+-> docker rm -f $(docker ps -aq)
+
+(**)-> docker network rm skillnet-1 skillnet-2
+	// It's Import not to run the above command with *.
+	// give names explicitly, never wildcards
+-> docker network prune                             // removes ALL unused custom networks (asks y/N)
+
+=========== PART C : HOST AND NONE NETWORK ===========
+
+-> ss -tunlp		// check port 80 is free on host
+
+-> docker run -d --name=web --network host nginx    // no -p needed
+-> docker ps -a                                     // PORTS column is empty in host mode
+-> ss -tunlp                                        // port 80 now used by nginx
+        -> UI -> PublicIP:80 -> nginx page opens
+
+------- NONE / NULL NETWORK ---------
+
+-> docker run -itd --name=web2 --network none ubuntu
+-> docker ps -a
+-> docker inspect ContID	// no IP address: null network
+-> docker attach ContID
+	| ->ping google.com	// error (also ubuntu has no ping installed)
+        | -> clear
+        | -> Ctrl+P, Ctrl+Q
+
+############################################################
+************************************************************
+
+=========== PART D : SCENARIO - WORDPRESS + MYSQL (THE WRONG WAY) ===========
+Backend  : MySQL image  -> database for WordPress
+Frontend : WordPress image -> web app on port 80, must connect to MySQLScenario =>
+
+Deploy 2 microservices
+	1) Backend - MySQL db image
+	   -> Create a DB-WordPress
+
+	2) Frontend Service -> Webapplication -> Wordpress image
+	  -> port 80
+	WordPress has to connect to the backend Services (Wordpress -> mysql)
+************************************************************
+############################################################
+
+-> docker rm -f $(docker ps -aq)
+-> docker run -d --name mydb -P mysql
+	// no root password: container will exit
+-> docker ps -a
+	//	........Excited
+-> docker logs mydb				/// error: password option must be specified
+-> docker rm -f mydb
+-> docker run -d --name mydb -e MYSQL_ROOT_PASSWORD=db@123 -P mysql
+-> docker ps -a
+
+   3 MISTAKES HERE
+   1) DB exposed with port mapping (-P publishes 3306 to the world)
+   2) first run had no root password
+   3) password given as plain text in the command (visible in history and docker inspect)
+
+-> docker exec -it mydb bash
+	| -> mysql -u root -p 
+	|	(pwd enter)
+	| -> show databases;
+	| -> create database wordpress;
+	| -> USE wordpress;
+	| -> SHOW tables;
+	| -> exit		// exit mysql
+	| -> exit		// exit container shell
+
+-> docker run -d --name web -P wordpress
+-> docker ps -a
+-> UI -> PublicIP:32775                             // WordPress opens, but setup is full of mistakes
+
+MISTAKES (continued)
+   4) DB created manually for the web app
+   5) all DB configuration done manually
+   6) WordPress connects to DB as root user
+   7) connects using the public IP and root user
+   8) containers created manually, not repeatable
+   9) both in default bridge network (no name resolution, no isolation)
+
+=========== PART E : THE BETTER WAY (PREVIEW) ===========
+
+-> docker network create wpnet
+-> docker run -d --name mydb --network wpnet \
+     -e MYSQL_ROOT_PASSWORD=<rootpass> -e MYSQL_DATABASE=wordpress \
+     -e MYSQL_USER=wpuser -e MYSQL_PASSWORD=<wppass> mysql        // no -P, DB not exposed
+-> docker run -d --name web --network wpnet -p 80:80 \
+     -e WORDPRESS_DB_HOST=mydb -e WORDPRESS_DB_USER=wpuser \
+     -e WORDPRESS_DB_PASSWORD=<wppass> -e WORDPRESS_DB_NAME=wordpress wordpress
+
+   -> fixes 1, 4, 5, 6, 7, 9 (DB private, auto-created, own user, custom network, name used as host)
+   -> fixes 2, 3, 8 fully with docker-compose and a .env file (next topic)
+
+
+=========== SUMMARY : NETWORK TYPES ===========
+
+bridge (default)  -> IP only, containers can talk, no DNS name
+bridge (custom)   -> IP + NAME (DNS), isolated per network
+host              -> shares host network, no isolation, no port mapping needed
+none              -> no network, only loopback
+
+
+IMPORTANT :- 
+	TO AVOID those above mistakes we will USE docker-compose
+
+--****************************************************************************************-
+--========================================================================================--
