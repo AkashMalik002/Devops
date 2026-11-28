@@ -173,7 +173,7 @@ Inside Ubuntu
 
 -> docker build -t myimage02 .
 -> docker images
--> -> docker run -d -P myimage02
+-> -> docker run -d -P myimage02	//docker run -it --rm myimage02
 -> docker ps -a
 => UI -> PublicIP:Port
 
