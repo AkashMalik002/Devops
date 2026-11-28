@@ -1,0 +1,120 @@
+--========================================================================================--
+--****************************************************************************************-
+Docker-Compose
+-> Docker Compose is a tool installed separately from Docker
+-> We write a compose file in YAML (declarative format) describing:
+        -> network, volume, containers, images, ports, env
+-> No need to run many single-line commands
+-> Compose file creates the entire application architecture for us
+-> Compose gives commands to run this file and create multiple containers of different images at once
+
+=========== DIFFERENCE : DOCKERFILE vs DOCKER-COMPOSE ===========
+
+DOCKERFILE                              DOCKER-COMPOSE
+builds ONE image                        runs MANY containers together
+instructions: FROM, RUN, COPY, CMD      keys: services, networks, volumes
+used with docker build                  used with docker-compose up
+output = image                          output = running application (network + volume + containers)
+Compose can use both: "build: ." in a service builds from a Dockerfile, "image:" pulls a ready image
+
+============================================================
+
+=========== SCENARIO : FIX THE MISTAKES FROM THE LAST NOTE ===========
+NOTE: This file is a reference to fix the previous mistakes. It is near ideal, not fully ideal
+      (passwords should move to a .env file).
+
+-> docker rm -f $(docker ps -aq)	// clean old containers
+
+-> apt install docker-compose
+-> mkdir mycomposefiles
+-> cd mycomposefiles
+-> vim docker-compose.yaml
+	| networks:
+	| 	wpsite:
+	| #docker network create --drive bridge wpsite	// for network creation
+	| volumes:
+	| 	mydata:
+	| # docker volume create mydata
+	| services:
+	| 	db:
+	| 	 image: mysql
+	|	 restart: unless-stopped
+	| 	 networks:
+	|	  - wpsite
+	| 	 volumes:
+	| 	  - mydata:/var/lib/mysql		// DB files survive container deletion
+	|	 environment:	
+	|	  MYSQL_ROOT_PASSWORD: password		// plain text for lab only
+	|	  MYSQL_DATABASE: wordpress		// DB created automatically
+	|	  MYSQL_USER: wordpress			// non-root user for the app
+	|	  MYSQL_PASSWORD: wordpress
+	|	web:	
+	|	 image: wordpress
+	|	 restart: unless-stopped
+        |        depends_on:
+        |         - db                               // start db first
+        |        networks:
+	|	 networks:
+	|	  - wpsite
+	|	 ports:
+	|	  - 8989:80			// only web is exposed to outside
+        |     volumes:
+        |       - wpdata:/var/www/html
+	|	 environment:
+	|	  WORDPRESS_DB_HOST: db:3306		// service name used as host, not IP
+	|	  WORDPRESS_DB_USER: wordpress
+	|	  WORDPRESS_DB_PASSWORD: wordpress
+	|	  WORDPRESS_DB_NAME: wordpress
+--------------------
+
+-> -> docker compose config                            // checks YAML syntax and prints final file
+-> docker-compose up -d				// create network, volume, both containers
+        | ID     IMAGE        ...    NAMES
+        |        wordpress           mycomposefiles-web-1
+        |        mysql:8.0           mycomposefiles-db-1
+-> docker network ls                                // mycomposefiles_wpsite (prefix = folder name)
+-> docker volume ls                                 // mycomposefiles_mydata
+
+-> UI -> PublicIP:8989                              // finish WordPress setup (language, admin user)
+                                                    // port 8989 must be open in firewall/SG
+-> docker exec -it <mysql ContID> bash
+	| -> mysql -u root -p                       // enter password
+        | -> show databases;                        // wordpress DB is already there
+        | -> use wordpress;
+        | -> show tables;                           // wp_ tables appear after WordPress setup
+        | -> select * from wp_users;                // admin user created in the UI
+        | -> exit
+        | -> exit
+
+-> docker compose logs -f web                       // debug if page shows DB error
+-> docker ps -a
+-> docker compose-down				// removes containers + network, NOT the volume
+-> docker ps -a                                     // empty
+-> docker volume ls                                 // mydata still exists, data is safe
+--------------------------
+  Here db will be delete but not the volume
+
+-> docker compose up -d                             // bring it back: old WordPress data is still there
+-> docker compose down -v                           // removes volumes too (deletes the data)
+
+=========== USEFUL COMPOSE COMMANDS ===========
+
+-> docker compose up -d                             // create and start everything in background
+-> docker compose ps                                // only this project's containers
+-> docker compose stop / start                      // stop or start without deleting
+-> docker compose down                              // remove containers + network
+-> docker compose down -v                           // also remove volumes
+-> docker compose up -d --build                     // rebuild images if a service uses "build:"
+
+
+=========== NEXT STEP : MOVE PASSWORDS TO .env (chatbots)===========
+
+-> vim .env
+        | DB_ROOT_PASSWORD=<your-root-password>
+        | DB_PASSWORD=<your-app-password>
+
+-> in docker-compose.yaml use:   MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+-> add .env to .gitignore       // never push passwords to GitHub
+
+--****************************************************************************************-
+--========================================================================================--

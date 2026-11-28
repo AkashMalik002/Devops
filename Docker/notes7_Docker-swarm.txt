@@ -1,0 +1,211 @@
+--========================================================================================--
+--****************************************************************************************-
+
+Topics : Container Orchestration, Docker Swarm, Docker Stack
+
+=========== WHY ORCHESTRATION ===========
+
+
+ Incoming user traffic                  ┌─────────────────────────────────────┐
+                                        │ VM                                  │
+   ──────►                              │                                     │
+   ──────►                              │   ┌─────────────────────────────┐   │
+   ──────►  ───────────► 8984 ─────────┼──►│ 80                          │   │
+   ──────►          (host port)         │   │        my app container     │   │
+   ──────►                              │   └─────────────────────────────┘   │
+                                        │                                     │
+                                        │            [ docker ]               │
+                                        └─────────────────────────────────────┘
+==========================================
+ SCALING (bottom)
+ ────────────────
+
+ User count:   80     ───────►    8000     ───────►    8 million
+                │                  │                      │
+                ▼                  ▼                      ▼
+          [[ 1 container ]]   [[ 100 containers ]]   [[ many containers ]]
+===========================================================================================
+We need an automation tool that can:
+1) run an image and create N containers                            -> REPLICAS
+2) spread containers from one image across multiple VMs            -> CLUSTER
+3) scale containers up and down based on need                      -> SCALING
+      // Swarm scales only when YOU run "docker service scale".
+      // True auto scaling (based on CPU/load) is a Kubernetes feature.
+4) make sure the desired count of containers is always running     -> HIGH AVAILABILITY (self-healing)
+5) create a new container from a new image and delete the old one  -> ROLLING UPDATE
+
+Container Orchestration tools -> Docker Swarm, Kubernetes (*)
+
+
+
+=========== DOCKER SWARM : THEORY ===========
+
+                                  Docker SWARM
+
+┌──────────────────────────────────────────┐   1. We do not install swarm, it comes as a service on
+│                                          │      docker host machine but its inactive by default
+│  LEADER ──►┌─────────────────┐           │
+│  MANAGER   │ init swarm      │           │   2. init swarm == activate swarm
+│            │ token           │           │
+│            │ docker          │           │   3. The machine where swarm tool is initiated
+│            └───┬─────────┬───┘           │      -> that VM is called as Manager/LEADER
+│              /             \             │
+│            /                 \           │   Manager:
+│  ┌───────┴──────┐        ┌───┴──────────┐│   ==========================
+│  │ token        │        │ token        ││   - all orchestration commands will be
+│  │              │        │              ││     executed on this machine
+│  │    docker    │        │    docker    ││
+│  └──────────────┘        └──────────────┘│   WORKER:
+│     WORKER                  WORKER       │   ==========================
+│                                          │   - No orchestration commands will run here
+│             SWARM CLUSTER                │   - only container will be running here
+└──────────────────────────────────────────┘   - they just share the work load
+------------------------------------------------------------
+
+=========== PART A : SETUP 3 VMs (1 MANAGER + 2 WORKERS) ===========
+
+Open these ports between the 3 VMs in the firewall / security group:
+  2377/tcp (cluster management), 7946/tcp+udp (node communication), 4789/udp (overlay network)
+
+==== Commands to run on ALL 3 VMs ====
+Note: if you ran "sudo su -" at the beginning it's fine, otherwise put sudo before each command.
+-> apt update && apt install docker.io -y
+-> docker info
+-> hostname MANAGER		//hostname WORKER-1		//hostname WORKER-2
+
+=============================================
+==> In the MANAGER NODE
+-> docker swarm init
+	//docker swarm join --token ............... => It will generate the token which we pasted on the WORKER VM and run it will joined the manager VM.
+-> docker node ls
+	---------------------------------------------
+	| ID	hostname	STATUS	AVAILABILITY	MANAGER_STATUS	ENGINE VERSION
+	| 	MANAGER
+	| 	WORKER-1
+	|	WORKER-2
+	---------------------------------------------
+
+-> docker service create --name=mysvc --replica=5 nginx
+-> docker service ls
+	| ID	NAME	MODE		REPLICAS	IMAGE
+	| 	mysvc	replicated	5/5
+
+-> docker service ps mysvc
+	| ID	NAME	IMAGE	MODE		....................
+	| 	mysvc.1		WORKER-1
+	| 	mysvc.2		WORKER-2
+	| 	mysvc.3		MANAGER
+	| 	mysvc.4		WORKER-1
+	| 	mysvc.5		WORKER-2
+	-------------------------------------------------
+	-------------------------------------------------
+-> docker ps -a							// Run this in worker nodes, it will show 2 records (bc's of 2 services mysvc.2 & mysvc.5)
+	| Cont.ID	IMAGE		COMMAND	................
+	| 		nginx:latest
+	-------------------------------------------------
+-> docker node ls
+
+-------inside any worker node --------
+-> docker ps -a
+-> docker rm -f ContID		// It will delete one container in that worker all it will reduce in the main count as well.
+-------------------------------------
+---- Inside MANAGER
+-> docker service ls
+	| ID	NAME	MODE		REPLICAS	IMAGE
+	| 	mysvc	replicated	4/5
+	-------------------------------------
+Notes :- In v.short it will again generate a new container as well
+-> docker service ls
+	| ID	NAME	MODE		REPLICAS	IMAGE
+	| 	mysvc	replicated	5/5
+	-------------------------------------
+-> docker service scale mysvc=2
+-> docker service ls
+	| ID	NAME	MODE		REPLICAS	IMAGE
+	| 	mysvc	replicated	2/2
+	-------------------------------------
+-> docker service rm mysvc
+-> docker service ls
+-> docker ps -a
+-> docker service create --name=mysvc --replicas=3 nginx
+-> docker service ls
+	| ID	NAME	MODE		REPLICAS	IMAGE
+	| 	mysvc	replicated	3/3
+	-------------------------------------
+-> docker service ls
+-> docker service ps mysvc
+	| ID	NAME	IMAGE	MODE		....................
+	| 	mysvc.1		MANAGER
+	| 	mysvc.2		WORKER-1
+	| 	mysvc.3		WORKER-2
+	-------------------------------------------------
+	-------------------------------------------------
+-> docker service scale mysvc=7
+-> docker service ps mysvc
+-> docker service scale mysvc=2
+
+->  ss -tunlp
+-> docker service rm mysvc
+-> docker service create --name=mysvc --replicas=2 -p 8989:3000 sonal04/sampleapp:v1
+-> docker service ls
+-> docker service mysvc
+						// For WORKER VM while true; do curl IP__; sleep 1; echo " "; done
+-> docker service scal mysvc=7
+-> docker service ls
+-> docker service --help
+-> docker service update image mysvc --image=sonal04/sampleapp:v2
+
+=======================================
+-> docker node ls
+	---------------------------------------------
+	| ID	hostname	STATUS	AVAILABILITY	MANAGER_STATUS	ENGINE VERSION
+	| 	MANAGER
+	| 	WORKER-1
+	|	WORKER-2
+	---------------------------------------------
+-> docker node update --avalability drain WORKER-1
+	// Now NO new node will come to WORKER-1(W1)
+-> docker node ls
+	---------------------------------------------
+	| ID	hostname	STATUS	AVAILABILITY	MANAGER_STATUS	ENGINE VERSION
+	| 	MANAGER		Active
+	| 	WORKER-1	Drain
+	|	WORKER-2	Active
+	---------------------------------------------
+-> docker service ps mysvc | grep Running
+
+-> docker service rm mysvc
+-> docker service create --name=mysvc --replicas=3 nginx
+-> docker node ls
+-> docker node update --avalability active WORKER-1
+-> docker service ls
+
+---- LEAVING THE SWARM ----
+-> docker swarm leave                               // run inside a worker that wants to leave
+-> docker node rm WORKER-1                          // on manager: remove the node entry (status shows Down)
+-> docker swarm leave --force                       // on the last manager, destroys the swarm
+
+
+=========== NEXT TOPIC : DOCKER STACK (PREVIEW) ===========
+
+-> Stack = deploy a whole docker-compose style file on the swarm
+-> docker-compose.yaml with a "deploy:" section (e.g. replicas: 3) under each service
+-> docker stack deploy -c docker-compose.yaml mystack      // run on manager
+-> docker stack ls
+-> docker stack services mystack
+-> docker stack rm mystack
+// Note: "docker stack" ignores some compose keys such as build:, so images must already be built and pushed.
+
+
+=========== SUMMARY : COMMANDS ===========
+
+docker swarm init / join / leave        -> create, join, leave the cluster
+docker node ls / update / rm            -> manage nodes (manager only)
+docker service create / ls / ps         -> create and inspect services
+docker service scale mysvc=N            -> manual scaling
+docker service update --image ...       -> rolling update
+docker service rollback mysvc           -> undo the last update
+docker service rm mysvc                 -> delete the service			
+
+--****************************************************************************************-
+--========================================================================================--
