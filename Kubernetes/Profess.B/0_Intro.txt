@@ -32,10 +32,10 @@ send req to create container
  send req to        Receive the        (3) inform Kubelet
  create container   req                to create container
                                                                  (5)
-[Kubectl] ----①----> [apiServer] ---------> [Kubelet of the worker ] --------> ⬡⬡⬡⬡ Container(s)
+[Kubectl] ----(1)----> [apiServer] ---------> [Kubelet of the worker ] --------> ⬡⬡⬡⬡ Container(s)
                       ^   |    <-------- (container status)    ^  |
                       |   |                                    |  |
-   informs when       |   ②                               (4) pull image
+   informs when       |  (2)                               (4) pull image
    containers have    |   v                                    |  v
    to be created --→ [Scheduler]                           [Docker hub image]
 
