@@ -1,0 +1,133 @@
+*******************************************************************************************************************
+*******************************************************************************************************************
+Kubernetes ((K8s))
+
+Kubernetes, also known as K8s, is an open-source container orchestration platform designed to automate the deployment, scaling, and management of 
+containerized applications.
+
+Docker Compose vs. K8s
+
+ ----------------------------------------------------------------------------------------
+ |  Docker Compose	                                |           K8s                 |
+ ----------------------------------------------------------------------------------------
+ |→ Local development, small companies 			|→ High availability (HA)       |
+ | 	(not mission critical application)		|				|
+ |→ Architecture [One VM?]				|→ Cluster ((multiple VMs))	|
+ |→ Scaling = NA					|→ Scaling = AV (available)	|
+ |→ Self healing = No (Restoring)			|→ Self healing = YES		|
+ ----------------------------------------------------------------------------------------
+
+Where to host K8s?
+Multiple locations including Bare Metal Server, cloud, [on-premise]
+
+It is widely adopted for managing distributed applications at scale, provides flexibility, security & extensibility without favouring any single provider.
+
+-> Container orchestration tool
+
+Why Do We Need Kubernetes?
+         Scenario 1                                  Scenario 2
+
+┌────────────────────────────────┐      ┌──────────────────────────────────────┐
+│ docker compose                 │      │              docker swarm            │
+│                                │      │                                      │
+│    ◄───────     ◄───────       │      │   ┌───────┐            ┌───────┐     │
+│                                │      │   │   o   │            │  o X ─┼──┐  │
+│  (UI)         (API)     (DB)   │      │   │   o   │            │   o   │  │  │
+│                                │      │   └───────┘            └───────┘  │  │
+│    ───────►     ───────►       │      │     VM1                  VM2      ▼  │
+│                                │      │   ┌───────┐            ┌───────┐  o  │
+│      3 tier-application        │      │   └───────┘            └───────┘     │
+└────────────────────────────────┘      └──────────────────────────────────────┘
+                                                                            |
+Scenario 1: Docker Compose
+
+-> Suppose { VM is down } → downtime of 1-2 hrs
+-> Difficult in managing the systems/apps
+-> After patching is done, containers need to restart
+-> Problem: runs on a single host. If the VM goes down, the whole app goes down. There is no self-healing, no auto-scaling and no multi-node support.
+
+Scenario 2: Docker Swarm
+
+-> Container orchestration tool
+-> If any container is deleted, it will automatically create a new container
+-> Migration: container moves to a new VM
+-> Challenge: VM is down
+-> Problem: works across multiple VMs, but has limited features, a smaller ecosystem, and weaker auto-scaling and monitoring than K8s.
+
+
+
+
+
+              NFS (Network File Storage)
+              ┌──┐    ┌──┐    ┌──┐    ┌──┐
+(VM/docker)   └──┘    └──┘    └──┘    └──┘
+               \       \      /       /
+                ▼       ▼    ▼       ▼
+                  ┌────────────────┐
+                  └────────────────┘  ((storage))
+
+Multiple VMs/Docker hosts share one common storage.
+
+
+Why K8s?
+Operational Efficiency
+Architectural Support
+Scalability
+
+Manage containers at scale. Kubernetes solves these:
+---------------
+-> Automated scheduling of containers across optimal nodes
+   ↳ Automatically picks the best node and schedules Pods
+   Note: K8s schedules Pods, not bare containers. A Pod is the smallest unit and can hold one or more containers.
+
+-> Self healing
+   ↳ Restarts or replaces failed containers automatically
+
+-> Horizontal scaling
+   ↳ Increase/decrease the number of Pod replicas
+
+-> Rolling updates & rollbacks
+   ↳ Patching without downtime, which solves "after patching, containers need to restart"
+
+-> Service discovery & load balancing
+-> Storage orchestration (connects to the NFS notes above)
+-> Config & secrets management (ConfigMaps and Secrets)
+
+Industry Usage
+E-commerce, food apps
+Amazon, etc.
+Other sectors: Bank, Agriculture, Travel
+=========================================
+
+
+Setting Up Kubernetes
+  → master-                MiniKube                 Kubeadm → bare metal                    [Ex-Taxi]
+    worker                                                                                       │
+    node            ┌──────────────────┐        ┌──────────────────────┐        ┌──────────────────────┐
+                    │  O               │        │      ┌─────┐         │        │        O             │
+                    │                  │        │      │  M  │         │        │        M             │
+                    │          O       │        │      └─────┘         │        │                      │
+                    │                  │        │ ┌────┐     ┌────┐    │        │                      │
+                    └──────────────────┘        │ │ W1 │     │ W2 │    │        └──────────────────────┘
+                              │                 │ └────┘     └────┘    │
+                              ▼                 │                      │              Cloud managed
+                                                └──────────────────────┘              K8s cluster.
+
+MiniKube
+Master-worker node (both on the same machine)
+Not recommended for Production
+((If single VM goes down, entire application down))
+
+Kubeadm → Bare Metal
+One master node (M) and two worker nodes (W1, W2)
+
+Cloud Managed K8s Cluster
+Example: Ex-Taxi
+M → owned by cloud
+
+Legend
+{ M → master node
+  W → worker node }
+
+*******************************************************************************************************************
+*******************************************************************************************************************

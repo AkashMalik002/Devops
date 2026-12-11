@@ -1,0 +1,38 @@
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+Pre Installation Requirement :- 
+-> 2 CPUs or more
+-> 2GB of free memory
+-> 20GB of free disk space
+-> Internet connection
+-> Container or virtual machine manager, such as: Docker, QEMU, Hyperkit, Hyper-V, KVM, Parallels, Podman, VirtualBox, or VMware Fusion/Workstation
+------
+Commands =
+-> sudo hostnamectl set_hostname Master
+-> df -h
+-> free -m
+-> cat /proc/cpuinfo
+------
+For Linux -> x64 -> Stable(Relase type) -> Installer type (Debian Package) ->
+# Download minikube debian package
+-> curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube_latest_amd64.deb
+-> sudo dpkg -i minikube_latest_amd64.deb
+
+# Install docker
+-> sudo apt  install docker.io
+
+# Give docker permission
+-> sudo chmod 666 /var/run/docker.sock
+
+# Start yor cluster:
+-> minikube start
+-> kubectl get po -A // Error (Command 'kubectl' not found)
+
+# Interact with your cluster:
+# Install kubectl
+-> sudo snap install kubectl
+-> sudo snap install kubectl // Error
+-> sudo snap install kubectl --classic
+-> kubectl get po -A
+-> kubectl get pods -A
+-> kubectl get po -A --watch (it will update the status in every 2 sec. better to do in separte terminal)
+--------------------------------------------------------------------------------------------------------------------------------------------------------

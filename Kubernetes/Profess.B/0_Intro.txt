@@ -1,0 +1,60 @@
+Kubernetes (K8s)
+
+Topics:
+
+Architecture of K8s
+Components of K8s
+Install K8s & create cluster
+Pods & multi-container Pods
+--=====================================
+
+1) Architecture
+
+Kubectl
+   |
+send req to create container
+(of image format)
+   |
+   v
+┌─────────────────────────┐         ┌──────────────────────────┐
+│ MASTER                  │    3    │ Kubelet     (4)          │
+│ 1. apiServer  <------┐  │ ──────> │   [Container ID]         │ Worker
+│ 2. scheduler ------- 2  │ ──┐     └──────────────────────────┘
+│ 3. ETCD                 │   │
+│ 4. Controller Manager   │   │     ┌──────────────────────────┐
+│    Container ID         │   └───> │ Kubelet                  │
+└─────────────────────────┘         │   [Container ID]         │ Worker
+         Master                     └──────────────────────────┘
+
+----------------------------------------------------------------------------------
+
+
+ send req to        Receive the        (3) inform Kubelet
+ create container   req                to create container
+                                                                 (5)
+[Kubectl] ----①----> [apiServer] ---------> [Kubelet of the worker ] --------> ⬡⬡⬡⬡ Container(s)
+                      ^   |    <-------- (container status)    ^  |
+                      |   |                                    |  |
+   informs when       |   ②                               (4) pull image
+   containers have    |   v                                    |  v
+   to be created --→ [Scheduler]                           [Docker hub image]
+
+   ** -> (apiServer also connects down to ETCD)
+
+   (ETCD) ──> (DB)
+
+=====================
+Steps:
+
+Kubectl sends a request to create a container → apiServer receives the request
+apiServer informs the Scheduler that containers have to be created
+apiServer informs the Kubelet of the worker to create the container (the Kubelet reports container status back)
+Kubelet pulls the image from Docker Hub
+Kubelet creates the Container
+
+=> ETCD (DB)
+Complete information about the cluster
+How much resources each worker has
+What the status of each container is
+
+--=========================================
