@@ -1,0 +1,99 @@
+===================================================================================================
+===================================================================================================
+
+┌──────────────────────────────┬──────────────────────────────────────┐
+│                              │                                      │
+│   docker container           │        K8S pod        Parents        │
+│                              │                                      │
+│        ╭─────╮               │          ┌─────────┐                 │
+│        │     │               │          │   ( )   │ ───► ╭────────────╮
+│        ╰─────╯               │          │   ┌─┐   │      │ Astronaut  │
+│                              │          │   │ │   │      │ container  │
+│                              │          │   │ │   │      ╰────────────╯
+│  children ◄──────────────────┼──────────┤   └─┘   │
+│                              │          │         │      ╭────────────╮
+│  (arrows from the pod        │ oxygen   │         │      │    POD     │
+│   point back to "children")  │ mask     └─────────┘      │ Lifesupport│
+│                              │ bed                       ╰────────────╯
+└──────────────────────────────┴──────────────────────────────────────┘
+
+-> Container inside POD
+-> multicontainer in POD => YES
+Note:- Try to keep same name for Pods(k8s) & container.
+------------------------------------------------------------------------
+
+┌──────────────────┐      ┌──────────────────────┐      ┌──────────────────────┐
+│                  │      │       ┌───┐          │      │                      │
+│                  │      │       │ M │          │      │   Cloud managed      │
+│                  │      │ ┌──|┐ └───┘ ┌───┐    │      │                      │
+│                  │      │ │W1 │       │W2 │    │      │   AWS/Azure/GCP      │
+│  Minikube        │      │ └───┘       └───┘    │      │   EKS/AKS/GKE        │
+│                  │      │  Kubeadm             │      │                      │
+└──────────────────┘      └──────────────────────┘      └──────────────────────┘
+
+   [ 1 single VM ]         datacenter on-premise          Production
+                           managed cluster
+
+                           Production
+                           banks, healthcare
+
+Ques. What is container run time engine for minikube used?
+-> Docker only
+
+Note:- 
+	Most companies having their different run time engine.
+--------------------------------------------------------------------------------------------
+Travel Analogy: Choosing a Kubernetes Setup
+
+A ─────────────────────────────────────────────────── B
+      ┌──────────────────────────────┐
+      │                              ◄──── (bus/vehicle shape
+      └──────────────────────────────┘      travelling from A to B)
+
+Members (workload)	Vehicle		K8s setup
+40 members		Bus		Cloud / Kubeadm (large scale)
+4 members		Car		Kubeadm, Cloud (medium scale)
+1-2 members		2 wheeler	Minikube (small, learning only)
+--------------------------------------------------------------------------
+
+kubernetes is container orchestration tool => Manage lifecylce of container
+
+*******************************************************
+Architecture diagram of Kubernetes :- 
+ -> https://kubernetes.io/docs/concepts/architecture/
+Components =>?
+etcd-minikube
+kube-controller-manager-minkube
+kube-scheduler-minikube
+storage-provisioner
+coredns
+*******************************************************
+
+Architecture of minkube
+ -> https://kubernetes.io/docs/tutorials/kubernetes-basics/create-cluster/cluster-intro/
+
+                    ⬡ Kubernetes Cluster (large heptagon background)
+
+ ____________________________________________________________________________
+        ┌─────────┐   ┌─────────┐                                            \
+       /           \ /           \  ────────────────── Node                   |
+      │             │             │                                           |
+      │             │             │                                           |
+       \ [kubelet|docker]  [kubelet|docker]                                   |
+        └─────────┘   └─────────┘                                             |
+                                                                              |
+                 ⬠                                                            |
+                (   )  ───────────────────────────── Control Plane            |
+                 ⬠                                                            |
+                                                                              |
+        [kubelet|docker]                                                      |
+       ┌─────────┐                                                            |
+      /           \  ──────────────────────────────── Node Processes          |
+      │           │                                                           |
+       \         /                                                            |
+        └───────┘                                                             |
+ _____________________________________________________________________________|
+                Kubernetes Cluster
+
+
+All Nodes combined & it is called as Cluster.

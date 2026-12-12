@@ -12,6 +12,7 @@ Commands =
 -> free -m
 -> cat /proc/cpuinfo
 ------
+ https://minikube.sigs.k8s.io/docs/start/?arch=%2Flinux%2Fx86-64%2Fstable%2Fdebian+package
 For Linux -> x64 -> Stable(Relase type) -> Installer type (Debian Package) ->
 # Download minikube debian package
 -> curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube_latest_amd64.deb

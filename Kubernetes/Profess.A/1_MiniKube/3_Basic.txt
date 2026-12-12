@@ -1,0 +1,119 @@
+===================================================================================================
+===================================================================================================
+VM-> K8s_master
+
+-> minikube start
+-> kubectl get pods
+-> kubectl get pods -A
+Q:- what does it display?
+NAMESPACE     NAME                               READY   STATUS      RESTARTS      AGE
+default       nginx-pod                          1/1     Running     1 (45h ago)   46h    
+default       python                             0/1     Completed   8 (49s ago)   46h    
+kube-system   coredns-7d764666f9-2nm56           1/1     Running     1 (45h ago)   46h    => Responsible for communicate pods to external network.
+kube-system   etcd-minikube                      1/1     Running     1 (45h ago)   46h    => All the cluster & pods information store here.
+kube-system   kube-apiserver-minikube            1/1     Running     1 (45h ago)   46h    => responsible to fetch & send back the information.
+kube-system   kube-controller-manager-minikube   1/1     Running     1 (45h ago)   46h    => handles the pods automatically migrate the pods if someone fails.
+kube-system   kube-proxy-tql2b                   1/1     Running     1 (45h ago)   46h    => Netwoking of kubenetics.
+kube-system   kube-scheduler-minikube            1/1     Running     1 (45h ago)   46h    => handle resource availability b/w noes. deploy all required nodes.
+kube-system   storage-provisioner                1/1     Running     3 (32s ago)   46h    => Volume/ Storage unit.
+
+
+----------------------
+TO PULL & RUN IMAGE
+---------------------------------------------------------------------------------
+|	DOCKER			    	 |		K8s			|
+|-> docker pull nginx (to pull only)   	 |-> kubectl run pod1 --image=nginx	|
+|-> docker run -d --name=cnt1 nginx      |					|
+---------------------------------------------------------------------------------
+
+-> To pull and run image in k8s pods => kubectl run pod_name --image=imagename
+** We can see the event logs with command => kubectl describe pod pod_name
+
+-> kubectl run nginx --image=nginx
+	// pods/nginx created
+-> kubectl get pods
+	------------------------------------------------
+	| NAME		READY	STATUS	RESTART    AGE |
+	| nginx		1/1	Running	0	       |
+	------------------------------------------------
+
+-> kubectl describle pod nginx
+	// provdie the details of nginx POD (Ex:- Node: minikube/192.168.49.2)
+-> kubectl get nodes
+	--------------------------------------------------------
+	| NAME		STATUS	ROLES		AGE	VERSION|
+	| minikube		Control plane		       |
+	--------------------------------------------------------
+
+Note:- Inside nginx POD ninx container is running
+   -> kubectl is the software or agent for M-W communication. (M-W => Master-worker node)
+
+-> kubectl run nginx-pod --image=nginx
+-> kubectl get pods
+-> kubectl describe pod nginx-pod
+-> kubectl run python --image=python
+-> kubectl get pods
+-> kubectl describe python
+	// python has no interactive input, so it exits & restarts again.
+	// To keep it running => kubectl run python --image=python -- sleep infinity
+
+Notes:- This is not how we genrally do in production for POD. It is just for understanding, currently.
+	//-> watch kubectl get pods(same VM but separate terminal)
+
+-> kubectl delete pod nginx
+	//-> delete nginx POD
+-> kubectl create deployment nginx --image=nginx
+	// deployment.apps/nginx created
+-> kubectl get pods
+
+*************************************************************
+Difference between Create deployment v/s run in POD creation
+-> Kubernetes creates a Deployment (not just a bare pod), which in turn creates a ReplicaSet and manages a Pod
+   automatically (named something like <deployment_name>-7d764666f9-2nm56).
+
+------------------------------------
+Why kubectl create deployment is preferred in practice
+-> Unlike kubectl run (which creates a standalone pod that dies permanently if its node crashes), a Deployment provides:
+	Self-healing: If the pod crashes or is deleted, Kubernetes immediately creates a replacement.
+	Scaling: You can scale up or down with kubectl scale deployment <name> --replicas=3.
+	Rolling updates: You can update the container image with zero downtime using kubectl set image.
+*************************************************************
+
+-> kubectl get pods
+-> kubectl get deplyoments
+	-------------------------------------------------------------
+	|| NAME		READY	UP-TO-DATE	AVAILABLE	AGE |
+	| nginx		1/1	1		1		1m  |
+	-------------------------------------------------------------
+
+-> kubectl describe pod nginx-xxxx
+	// Name, Node, Event
+
+-> kubectl delete pod nginx-xxxx
+	// Note:- It will delete the POD from the default namespace but it will create a NEW POD after that, with different name like nginx-xxxy
+
+Ques:- Why & Who is responsible for that creation?
+	Deployment wants 1 replica always.
+	Responsible => ReplicaSet Controller (creates POD), Scheduler (selects node), kubelet (starts container)
+---------------------------------------------------------------
+Create deployment => Create starting deployment where you try to monitor the state of PODs.
+
+Ques:- What should be the mode while creating POD?
+-> DEPLOYMENT (for stateless apps)
+	// Database => StatefulSet,  one POD per node => DaemonSet,  one time task => Job
+
+-> kubectl get pods
+-> kubectl delete pod nginx-xxxy
+	// It will delete pod nginx-xxxy but will create a new pod nginx-xxxz.
+------------------------------------------------
+| Note:- One of the Greatest functinality of k8s
+------------------------------------------------
+
+-> kubectl delete po nginx-pod python
+	// Multiple POD deletion(nginx-pod, python which created with run command)
+-> kubectl get pods
+
+Ques:- What is the method of deployment
+Ans:-   ( Kubernetes.io --> Docmentation  -->Deployment --> Depoylments|kubernetes -> Click on Article)		
+ controllers/nginx-deployment.yaml				
+ ( Let copy this file on local)
