@@ -1,0 +1,217 @@
+===================================================================================================
+KUBERNETES NOTES - Deployments using a YAML file
+===================================================================================================
+ 
+Ques:- What is the method of deployment?
+Ans:- Declarative YAML manifests, applied with "kubectl apply -f <file>", instead of imperative
+      one-off commands (kubectl run / kubectl create deployment).
+ 
+-> mkdir K8s
+-> cd K8s
+-> ls -la
+-> vi nginx-deployment.yaml
+ 
+	// NOTE: YAML must be indented with SPACES only (no tabs), and field names are case-sensitive.
+ 
+	apiVersion: apps/v1
+	kind: Deployment
+	metadata:
+	  name: nginx-deployment
+	  labels:
+	    app: nginx
+	spec:
+	  replicas: 3
+	  selector:
+	    matchLabels:
+	      app: nginx
+	  template:
+	    metadata:
+	      labels:
+	        app: nginx
+	    spec:
+	      containers:
+	      - name: nginx
+	        image: nginx:1.14.2
+	        ports:
+	        - containerPort: 80
+ 
+	// This file is copied from the Kubernetes documentation:
+	// https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+ 
+-> kubectl get deployments
+	// No resources found in default namespace.
+-> kubectl apply -f nginx-deployment.yaml
+	// -f means --filename (the file to read).
+	// "apply" creates the resource if it does not exist and updates it if it does.
+	// (kubectl create -f also works for a first-time creation, but it fails if the resource
+	//  already exists, and later "apply" gives a "missing last-applied-configuration" warning.)
+-> kubectl get deployments
+	-----------------------------------------------------------
+	| NAME               READY   UP-TO-DATE   AVAILABLE   AGE |
+	| nginx-deployment   3/3     3            3           10s |
+	-----------------------------------------------------------
+-> kubectl get pods
+	-----------------------------------------------------------------------
+	| NAME					READY	STATUS	RESTARTS   AGE |
+	| nginx-deployment-<hash>-x1		1/1	Running	0	   10s |
+	| nginx-deployment-<hash>-x2		1/1	Running	0	   10s |
+	| nginx-deployment-<hash>-x3		1/1	Running	0	   10s |
+	-----------------------------------------------------------------------
+	// Pod names are generated: <deployment>-<replicaset-hash>-<pod-suffix>.
+	// x1, x2, x3 are placeholders.
+ 
+Ques:- "kubectl get pods" shows 3 rows, but "kubectl get deployments" shows 1 row. What's the difference?
+Ans:- There is ONE Deployment, and it manages a ReplicaSet, which manages 3 PODs.
+      replicas: 3 means 3 PODs (a POD is the unit of scaling). Here each POD has one container,
+      so there are 3 containers in total, but replicas counts PODs, not containers.
+ 
+-> vi nginx-deployment.yaml
+	// .... replicas: 4 ....
+ 
+-> kubectl apply -f nginx-deployment.yaml
+-> kubectl get pods
+	-----------------------------------------------------------------------
+	| NAME					READY	STATUS	RESTARTS   AGE |
+	| nginx-deployment-<hash>-x1		1/1	Running	0	   2m  |
+	| nginx-deployment-<hash>-x2		1/1	Running	0	   2m  |
+	| nginx-deployment-<hash>-x3		1/1	Running	0	   2m  |
+	| nginx-deployment-<hash>-x4		1/1	Running	0	   5s  |
+	-----------------------------------------------------------------------
+-> kubectl get deployments
+	-----------------------------------------------------------
+	| NAME               READY   UP-TO-DATE   AVAILABLE   AGE |
+	| nginx-deployment   4/4     4            4           2m  |
+	-----------------------------------------------------------
+	// AGE is the age of the Deployment, so it does not reset when you scale.
+ 
+Hierarchy:
+ 
+	┌────────────────┐
+	│   Deployment   │
+	└───────┬────────┘
+	        ▼
+	┌────────────────┐
+	│   ReplicaSet   │
+	└───────┬────────┘
+	        ▼   PODs
+	    ┌───────┐
+	    │  POD  │
+	    └───┬───┘
+	        ▼
+	  (  container  )
+ 
+-> kubectl delete pod nginx-deployment-<hash>-<suffix>
+	// Deletes the POD, and the ReplicaSet automatically creates a new one.
+ 
+-> kubectl delete deployment nginx-deployment
+NOTE:- ★★
+	// Deletes the Deployment, its ReplicaSet and all of its PODs.
+	// Nothing is re-created afterwards.
+	// To bring it back, run "kubectl apply -f nginx-deployment.yaml" again.
+ 
+Note:- ★★
+Every change we make should be maintained in the .yaml file (the file is the source of truth).
+Changes made by hand inside a running container are lost when the POD is re-created.
+ 
+-> vi nginx-deployment.yaml
+	// .... replicas: 0 ....
+	// (Scaling to 0 stops all PODs but keeps the Deployment definition.)
+ 
+-> kubectl apply -f nginx-deployment.yaml
+-> kubectl get pods
+	// No resources found in default namespace.
+-> kubectl get deployments
+	-----------------------------------------------------------
+	| NAME               READY   UP-TO-DATE   AVAILABLE   AGE |
+	| nginx-deployment   0/0     0            0           10m |
+	-----------------------------------------------------------
+ 
+-> vi nginx-deployment.yaml
+	// .... replicas: 1 ....
+ 
+-> kubectl apply -f nginx-deployment.yaml
+-> kubectl get pods
+	-----------------------------------------------------------------------
+	| NAME					READY	STATUS	RESTARTS   AGE |
+	| nginx-deployment-<hash>-y1		1/1	Running	0	   5s  |
+	-----------------------------------------------------------------------
+-> kubectl get deployments
+	-----------------------------------------------------------
+	| NAME               READY   UP-TO-DATE   AVAILABLE   AGE |
+	| nginx-deployment   1/1     1            1           10m |
+	-----------------------------------------------------------
+ 
+Ques:- Can I delete a container in K8s?
+Ans:- NO. Kubernetes has no command to delete a single container. The POD is the smallest unit
+      we manage, so we delete the POD.
+ 
+----------------------
+POD
+ ↓
+deleted ──→ Yes
+             ↓
+        Recreated (?)
+        ↙            ↘
+POD managed by a       Standalone POD
+Deployment / ReplicaSet    ↓
+     ↓                    No
+    Yes
+ 
+--------------------------
+Ques: How do you replace the image version in the K8s file?
+Ans:- Edit the nginx-deployment.yaml file and apply it. With the default rolling-update strategy
+      there is minimal or no downtime (it is most reliable when readiness probes are configured).
+ 
+-> vi nginx-deployment.yaml
+	// .... image: nginx:1.16 ....
+ 
+-> kubectl apply -f nginx-deployment.yaml
+-> kubectl rollout status deployment/nginx-deployment
+	// Watch the rollout.
+-> kubectl get pods
+	// Because of the image change, the Deployment creates NEW PODs and removes the old ones
+	// gradually (new POD comes up first, then the old POD is terminated).
+ 
+-> kubectl describe pod nginx-deployment-<hash>-<suffix>
+	// In the output we can see the new Image: nginx:1.16
+ 
+-> kubectl rollout undo deployment/nginx-deployment
+	// Rolls back to the previous version if something goes wrong.
+ 
+ 
+Ques: Why is most production OS Linux based?
+-> Open source (less cost)
+-> Stable and secure
+-> Powerful CLI, easy to automate and script
+-> Containers rely on Linux kernel features (namespaces, cgroups)
+ 
+ 
+// kubectl exec (open a shell inside a container; this is not a login)
+ 
+-> kubectl exec -it nginx-deployment-<hash>-<suffix> -- /bin/bash
+	// For a POD with several containers, add: -c <container_name>
+	|-> ls
+	|-> cd /etc/
+	|-> ls
+	|-> cd nginx/
+	|-> cat nginx.conf
+	|     // the nginx configuration file
+	|-> exit
+ 
+--================================================================================================================--
+ 
+SUMMARY
+---------------------------------------------------------------------------------
+-> Deploy declaratively: write a YAML manifest and run "kubectl apply -f <file>".
+-> Hierarchy: Deployment -> ReplicaSet -> PODs -> containers. "replicas" counts PODs.
+-> Scale up/down by editing replicas in the YAML and re-applying (replicas: 0 stops all PODs
+   but keeps the Deployment).
+-> Deleting a POD managed by a Deployment re-creates it (self-healing); deleting the Deployment
+   removes everything and nothing comes back.
+-> Update the image by editing the YAML and re-applying. A rolling update replaces PODs gradually;
+   check it with "kubectl rollout status" and roll back with "kubectl rollout undo".
+-> Always keep changes in the YAML file (source of truth); manual changes inside a container are
+   lost when the POD is re-created.
+-> "kubectl exec -it <pod> -- /bin/bash" opens a shell inside a container for inspection.
+---------------------------------------------------------------------------------
+ 

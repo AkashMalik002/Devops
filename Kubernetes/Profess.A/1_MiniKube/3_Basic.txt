@@ -13,8 +13,8 @@ kube-system   coredns-7d764666f9-2nm56           1/1     Running     1 (45h ago)
 kube-system   etcd-minikube                      1/1     Running     1 (45h ago)   46h    => All the cluster & pods information store here.
 kube-system   kube-apiserver-minikube            1/1     Running     1 (45h ago)   46h    => responsible to fetch & send back the information.
 kube-system   kube-controller-manager-minikube   1/1     Running     1 (45h ago)   46h    => handles the pods automatically migrate the pods if someone fails.
-kube-system   kube-proxy-tql2b                   1/1     Running     1 (45h ago)   46h    => Netwoking of kubenetics.
-kube-system   kube-scheduler-minikube            1/1     Running     1 (45h ago)   46h    => handle resource availability b/w noes. deploy all required nodes.
+kube-system   kube-proxy-tql2b                   1/1     Running     1 (45h ago)   46h    => Networking of kubernetes.
+kube-system   kube-scheduler-minikube            1/1     Running     1 (45h ago)   46h    => handle resource availability b/w nodes. deploy all required nodes.
 kube-system   storage-provisioner                1/1     Running     3 (32s ago)   46h    => Volume/ Storage unit.
 
 
@@ -37,15 +37,15 @@ TO PULL & RUN IMAGE
 	| nginx		1/1	Running	0	       |
 	------------------------------------------------
 
--> kubectl describle pod nginx
-	// provdie the details of nginx POD (Ex:- Node: minikube/192.168.49.2)
+-> kubectl describe pod nginx
+	// provide the details of nginx POD (Ex:- Node: minikube/192.168.49.2)
 -> kubectl get nodes
 	--------------------------------------------------------
 	| NAME		STATUS	ROLES		AGE	VERSION|
 	| minikube		Control plane		       |
 	--------------------------------------------------------
 
-Note:- Inside nginx POD ninx container is running
+Note:- Inside nginx POD nginx container is running
    -> kubectl is the software or agent for M-W communication. (M-W => Master-worker node)
 
 -> kubectl run nginx-pod --image=nginx
@@ -57,7 +57,7 @@ Note:- Inside nginx POD ninx container is running
 	// python has no interactive input, so it exits & restarts again.
 	// To keep it running => kubectl run python --image=python -- sleep infinity
 
-Notes:- This is not how we genrally do in production for POD. It is just for understanding, currently.
+Notes:- This is not how we generally do in production for POD. It is just for understanding, currently.
 	//-> watch kubectl get pods(same VM but separate terminal)
 
 -> kubectl delete pod nginx
@@ -80,7 +80,7 @@ Why kubectl create deployment is preferred in practice
 *************************************************************
 
 -> kubectl get pods
--> kubectl get deplyoments
+-> kubectl get deployments
 	-------------------------------------------------------------
 	|| NAME		READY	UP-TO-DATE	AVAILABLE	AGE |
 	| nginx		1/1	1		1		1m  |
@@ -114,6 +114,6 @@ Ques:- What should be the mode while creating POD?
 -> kubectl get pods
 
 Ques:- What is the method of deployment
-Ans:-   ( Kubernetes.io --> Docmentation  -->Deployment --> Depoylments|kubernetes -> Click on Article)		
+Ans:-   ( Kubernetes.io --> Documentation  -->Deployment --> Deployments|kubernetes -> Click on Article)		
  controllers/nginx-deployment.yaml				
  ( Let copy this file on local)
